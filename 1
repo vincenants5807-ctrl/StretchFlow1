@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StretchFlow - 拉伸与柔韧性训练引导器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',sans-serif;background:linear-gradient(180deg,#0f1419,#1a1025);color:#e2e8f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;}
+.app{width:100%;max-width:560px;padding:20px;min-height:100vh;display:flex;flex-direction:column;}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+.header h1{font-size:20px;color:#a78bfa;}
+.tabs{display:flex;gap:4px;margin-bottom:16px;}
+.tab{flex:1;padding:10px;text-align:center;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;cursor:pointer;font-size:12px;transition:.2s;}
+.tab:hover,.tab.active{background:rgba(167,139,250,.12);border-color:#a78bfa;color:#a78bfa;}
+.view{display:none;flex:1;flex-direction:column;}.view.active{display:flex;}
+
+/* 训练选择 */
+.routine-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.routine-card{padding:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;cursor:pointer;transition:.2s;text-align:center;}
+.routine-card:hover{border-color:#a78bfa;transform:translateY(-2px);}
+.routine-card.active{background:rgba(167,139,250,.1);border-color:#a78bfa;}
+.routine-card .rc-icon{font-size:28px;margin-bottom:6px;}
+.routine-card .rc-name{font-size:13px;font-weight:600;}
+.routine-card .rc-info{font-size:10px;opacity:.4;margin-top:3px;}
+
+/* 训练执行 */
+.stretch-display{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;padding:20px;}
+.pose-illustration{width:200px;height:200px;display:flex;align-items:center;justify-content:center;font-size:100px;margin-bottom:10px;position:relative;}
+.pose-ring{position:absolute;inset:-10px;border-radius:50%;}
+.pose-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+.pose-ring .bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:6;}
+.pose-ring .fg{fill:none;stroke:#a78bfa;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .1s linear;}
+.stretch-name{font-size:22px;font-weight:700;text-align:center;margin-bottom:4px;}
+.stretch-target{font-size:12px;opacity:.4;margin-bottom:8px;}
+.stretch-timer{font-size:56px;font-weight:800;font-family:'Fira Code',monospace;color:#a78bfa;}
+.stretch-instruction{font-size:13px;text-align:center;opacity:.6;max-width:300px;line-height:1.6;margin-top:10px;min-height:40px;}
+.side-indicator{font-size:12px;color:#fbbf24;margin-top:6px;padding:4px 12px;background:rgba(251,191,36,.1);border-radius:6px;display:none;}
+.side-indicator.show{display:inline-block;}
+
+.progress-bar{width:100%;height:4px;background:rgba(255,255,255,.06);border-radius:2px;margin:16px 0;}
+.progress-fill{height:100%;background:linear-gradient(90deg,#a78bfa,#7c3aed);border-radius:2px;transition:width .3s;}
+.step-dots{display:flex;gap:4px;justify-content:center;margin-bottom:12px;flex-wrap:wrap;}
+.step-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.1);}
+.step-dot.done{background:#22c55e;}
+.step-dot.current{background:#a78bfa;box-shadow:0 0 6px rgba(167,139,250,.5);}
+
+.ctrl-row{display:flex;gap:10px;justify-content:center;margin-top:auto;padding:10px 0;}
+.ctrl{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;transition:.2s;border:2px solid;}
+.ctrl.play{background:rgba(167,139,250,.15);border-color:#a78bfa;color:#a78bfa;}
+.ctrl.play:hover{background:rgba(167,139,250,.3);}
+.ctrl.sm{width:40px;height:40px;font-size:14px;background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.15);color:#e2e8f0;}
+.ctrl.sm:hover{border-color:#a78bfa;color:#a78bfa;}
+
+/* 设置 */
+.setting-card{padding:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;margin-bottom:10px;}
+.setting-card h3{font-size:12px;color:#a78bfa;margin-bottom:10px;}
+.s-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04);}
+.s-row label{font-size:13px;}
+.s-row .s-ctrl{display:flex;align-items:center;gap:8px;}
+.s-row .s-btn{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#e2e8f0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;}
+.s-row .s-btn:hover{border-color:#a78bfa;color:#a78bfa;}
+.s-row .s-val{font-size:14px;color:#a78bfa;font-weight:bold;min-width:32px;text-align:center;font-family:'Fira Code',monospace;}
+.s-row select{padding:6px 10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;color:#e2e8f0;font-size:12px;}
+
+/* 历史 */
+.hist-card{padding:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;margin-bottom:8px;}
+.hist-card .hc-date{font-size:10px;opacity:.4;}
+.hist-card .hc-name{font-size:13px;font-weight:600;margin:3px 0;}
+.hist-card .hc-stats{display:flex;gap:12px;font-size:11px;color:#a78bfa;}
+.streak-display{text-align:center;padding:20px;background:rgba(167,139,250,.05);border:1px solid rgba(167,139,250,.15);border-radius:12px;margin-bottom:16px;}
+.streak-display .sd-num{font-size:48px;font-weight:bold;color:#a78bfa;}
+.streak-display .sd-label{font-size:11px;opacity:.4;margin-top:4px;}
+
+/* 完成 */
+.complete-screen{text-align:center;padding:30px;}
+.complete-screen h2{font-size:24px;color:#a78bfa;margin-bottom:8px;}
+.complete-screen p{opacity:.5;font-size:13px;margin-bottom:20px;}
+.cs-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0;}
+.cs-stat{padding:12px;background:rgba(255,255,255,.03);border-radius:10px;}
+.cs-stat .cv{font-size:22px;font-weight:bold;color:#a78bfa;font-family:'Fira Code',monospace;}
+.cs-stat .cl{font-size:10px;opacity:.4;margin-top:2px;}
+.restart-btn{padding:12px 30px;background:rgba(167,139,250,.2);border:1px solid #a78bfa;border-radius:10px;color:#a78bfa;cursor:pointer;font-size:14px;font-weight:600;transition:.2s;margin-top:10px;}
+.restart-btn:hover{background:rgba(167,139,250,.3);}
+
+.breathe-guide{font-size:11px;color:#34d399;margin-top:4px;opacity:0;transition:.3s;}
+.breathe-guide.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header"><h1>🧘 StretchFlow</h1></div>
+  <div class="tabs">
+    <div class="tab active" onclick="showView('routines')">📋 方案</div>
+    <div class="tab" onclick="showView('training')">🏃 训练</div>
+    <div class="tab" onclick="showView('settings')">⚙ 设置</div>
+    <div class="tab" onclick="showView('history')">📊 记录</div>
+  </div>
+
+  <div class="view active" id="vRoutines">
+    <div class="routine-grid" id="routineGrid"></div>
+    <button class="restart-btn" style="width:100%;" onclick="startRoutine()">▶ 开始拉伸训练</button>
+  </div>
+
+  <div class="view" id="vTraining">
+    <div class="step-dots" id="stepDots"></div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0"></div></div>
+    <div class="stretch-display">
+      <div class="pose-illustration">
+        <div class="pose-ring"><svg viewBox="0 0 220 220"><circle class="bg" cx="110" cy="110" r="100"/><circle class="fg" id="poseRing" cx="110" cy="110" r="100" stroke-dasharray="628" stroke-dashoffset="0"/></svg></div>
+        <span id="poseIcon">🧘</span>
+      </div>
+      <div class="stretch-name" id="stretchName">选择方案开始</div>
+      <div class="stretch-target" id="stretchTarget"></div>
+      <div class="side-indicator" id="sideInd">左侧</div>
+      <div class="stretch-timer" id="stretchTimer">00</div>
+      <div class="breathe-guide" id="breatheGuide">🌬️ 深呼吸...吸气</div>
+      <div class="stretch-instruction" id="stretchInst"></div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl sm" onclick="prevStretch()">⏮</div>
+      <div class="ctrl play" id="playBtn" onclick="togglePlay()">▶</div>
+      <div class="ctrl sm" onclick="nextStretch()">⏭</div>
+    </div>
+  </div>
+
+  <div class="view" id="vSettings">
+    <div class="setting-card">
+      <h3>⏱ 时间设置</h3>
+      <div class="s-row"><label>每个动作时长</label><div class="s-ctrl"><div class="s-btn" onclick="adjSet('holdTime',-5)">−</div><span class="s-val" id="setHold">30</span><div class="s-btn" onclick="adjSet('holdTime',5)">+</div><span style="font-size:10px;opacity:.3;margin-left:4px;">秒</span></div></div>
+      <div class="s-row"><label>过渡休息</label><div class="s-ctrl"><div class="s-btn" onclick="adjSet('transTime',-1)">−</div><span class="s-val" id="setTrans">5</span><div class="s-btn" onclick="adjSet('transTime',1)">+</div><span style="font-size:10px;opacity:.3;margin-left:4px;">秒</span></div></div>
+    </div>
+    <div class="setting-card">
+      <h3>🔊 音效与引导</h3>
+      <div class="s-row"><label>语音提示</label><div class="s-ctrl"><select id="setVoice" onchange="settings.voice=this.value"><option value="on">开启</option><option value="off">关闭</option></select></div></div>
+      <div class="s-row"><label>呼吸引导</label><div class="s-ctrl"><select id="setBreathe" onchange="settings.breathe=this.value"><option value="on">开启</option><option value="off">关闭</option></select></div></div>
+      <div class="s-row"><label>倒计时音效</label><div class="s-ctrl"><select id="setBeep" onchange="settings.beep=this.value"><option value="on">开启</option><option value="off">关闭</option></select></div></div>
+    </div>
+    <div class="setting-card">
+      <h3>🎨 双侧动作</h3>
+      <div class="s-row"><label>双侧拉伸自动翻转</label><div class="s-ctrl"><select id="setBilateral" onchange="settings.bilateral=this.value"><option value="on">开启</option><option value="off">关闭</option></select></div></div>
+    </div>
+  </div>
+
+  <div class="view" id="vHistory">
+    <div class="streak-display"><div class="sd-num" id="streakNum">0</div><div class="sd-label">连续拉伸天数 🔥</div></div>
+    <div id="histList"></div>
+  </div>
+</div>
+
+<script>
+// ====== 拉伸动作库 ======
+const STRETCHES = {
+    morning:[
+        {name:'颈部侧伸',icon:'🙂',target:'颈部/斜方肌',bilateral:true,inst:'将头缓慢倾向一侧，感受颈部对侧的拉伸，保持肩膀放松下沉'},
+        {name:'猫牛式',icon:'🐱',target:'脊柱',bilateral:false,inst:'四点跪姿，吸气抬头塌腰，呼气低头拱背，缓慢交替进行'},
+        {name:'下犬式',icon:'🐕',target:'腘绳肌/小腿/背部',bilateral:false,inst:'双手撑地臀部上推，形成倒V字型，脚跟尝试触地'},
+        {name:'站立前屈',icon:'🙇',target:'腘绳肌/下背',bilateral:false,inst:'双脚并拢，缓慢弯腰向下，让重力牵引上半身，膝盖微屈'},
+        {name:'髋屈肌拉伸',icon:'🦵',target:'髂腰肌/股四头',bilateral:true,inst:'单膝跪地成弓步，重心前移感受前侧髋部拉伸'},
+        {name:'脊柱扭转',icon:'🔄',target:'胸椎/腰椎',bilateral:true,inst:'仰卧屈膝倒向一侧，双肩保持贴地，感受脊柱旋转'},
+        {name:'胸部开合',icon:'🫁',target:'胸大肌/三角肌前束',bilateral:false,inst:'双臂后展打开胸腔，肩胛骨内收，深呼吸扩展胸部'},
+        {name:'婴儿式',icon:'🧒',target:'下背/臀部',bilateral:false,inst:'跪坐后俯身前伸双臂，额头贴地，全身放松'}
+    ],
+    post_workout:[
+        {name:'股四头肌拉伸',icon:'🦵',target:'股四头肌',bilateral:true,inst:'站立抓脚踝向臀部拉，膝盖并拢指向地面'},
+        {name:'腘绳肌拉伸',icon:'🦶',target:'腘绳肌',bilateral:true,inst:'坐姿单腿伸直前屈，手触脚尖，保持背部挺直'},
+        {name:'鸽式',icon:'🐦',target:'臀部/梨状肌',bilateral:true,inst:'前腿屈膝置于身前，后腿伸直，下沉臀部感受深层拉伸'},
+        {name:'肩部十字拉伸',icon:'💪',target:'三角肌后束',bilateral:true,inst:'一臂横跨胸前，另一手按压肘部上方，感受肩部后侧拉伸'},
+        {name:'三头肌拉伸',icon:'🤚',target:'肱三头肌',bilateral:true,inst:'手臂举过头顶弯曲，另一手按压肘部，感受三头伸展'},
+        {name:'小腿拉伸',icon:'🦶',target:'腓肠肌/比目鱼肌',bilateral:true,inst:'面墙弓步，后腿伸直脚跟踩地，感受小腿后侧拉伸'},
+        {name:'髂胫束拉伸',icon:'🦵',target:'IT Band/大腿外侧',bilateral:true,inst:'交叉腿站立，向前腿对侧侧弯，感受大腿外侧拉伸'},
+        {name:'蝴蝶式',icon:'🦋',target:'内收肌/髋关节',bilateral:false,inst:'坐姿双脚掌相对，双膝下压，挺胸前倾加深拉伸'}
+    ],
+    flexibility:[
+        {name:'前劈叉准备',icon:'🤸',target:'腘绳肌/髋屈肌',bilateral:true,inst:'弓步下沉，前腿缓慢伸直，量力而行逐步加深'},
+        {name:'侧劈叉准备',icon:'🤸',target:'内收肌',bilateral:false,inst:'双脚宽站缓慢下蹲外展，感受大腿内侧拉伸'},
+        {name:'坐姿前屈',icon:'🙇',target:'腘绳肌/下背',bilateral:false,inst:'双腿伸直坐姿，缓慢前屈触脚，保持平稳呼吸'},
+        {name:'蜥蜴式',icon:'🦎',target:'髋屈肌/腹股沟',bilateral:true,inst:'低弓步双手撑于前脚内侧地面，沉髋感受深层拉伸'},
+        {name:'仰卧腿部拉伸',icon:'🦵',target:'腘绳肌',bilateral:true,inst:'仰卧抬腿用带辅助拉向身体，膝盖微屈可降低难度'},
+        {name:'青蛙式',icon:'🐸',target:'内收肌/髋',bilateral:false,inst:'四点跪姿双膝外展，缓慢前移重心感受内收肌拉伸'},
+        {name:'骆驼式',icon:'🐫',target:'髋屈肌/腹部/胸椎',bilateral:false,inst:'跪立后仰手触脚跟，打开胸腔推髋向前'},
+        {name:'坐角式',icon:'🧘',target:'内收肌/腘绳肌',bilateral:false,inst:'坐姿双腿大幅打开，挺胸前屈至感受拉伸'}
+    ],
+    office:[
+        {name:'颈部环绕',icon:'🙂',target:'颈部',bilateral:false,inst:'缓慢顺时针、逆时针转动颈部各一圈，避免过度后仰'},
+        {name:'肩部环绕',icon:'🤷',target:'肩关节',bilateral:false,inst:'双肩向上耸起后向后画圆放下，大幅度慢速进行'},
+        {name:'坐姿脊柱扭转',icon:'🔄',target:'胸椎',bilateral:true,inst:'坐姿交叉腿，转向一侧手扶椅背，保持挺胸'},
+        {name:'腕部伸展',icon:'🖐',target:'前臂/腕',bilateral:true,inst:'伸直手臂掌心朝上，另一手下压手指，感受前臂拉伸'},
+        {name:'坐姿前屈',icon:'🙇',target:'下背/腘绳肌',bilateral:false,inst:'坐椅子边缘双腿伸直前屈，放松颈部和背部'},
+        {name:'开胸伸展',icon:'🫁',target:'胸/肩前',bilateral:false,inst:'双手背后交握上提，挺胸仰头打开胸腔'}
+    ],
+    bedtime:[
+        {name:'仰卧蝴蝶式',icon:'🦋',target:'内收肌/髋',bilateral:false,inst:'仰卧双脚掌相对自然下落，双手放于腹部深呼吸'},
+        {name:'双膝抱胸',icon:'🤗',target:'下背/臀',bilateral:false,inst:'仰卧抱双膝贴胸，缓慢左右摇摆按摩下背'},
+        {name:'仰卧脊柱扭转',icon:'🔄',target:'脊柱/腰',bilateral:true,inst:'仰卧双臂展开，屈膝倒向一侧，肩膀保持贴地'},
+        {name:'腿靠墙',icon:'🦶',target:'腘绳肌/循环恢复',bilateral:false,inst:'仰卧双腿靠墙伸直上举，放松全身，促进血液回流'},
+        {name:'快乐婴儿式',icon:'👶',target:'髋/下背',bilateral:false,inst:'仰卧抓脚外侧下拉，双膝朝腋窝方向打开'},
+        {name:'挺尸式',icon:'😌',target:'全身放松',bilateral:false,inst:'仰卧四肢自然摊开，闭眼专注呼吸，全身逐步放松'}
+    ]
+};
+
+const ROUTINE_META = {
+    morning:{name:'晨间唤醒',icon:'🌅',desc:'唤醒身体开启活力一天',time:'8分钟'},
+    post_workout:{name:'训练后拉伸',icon:'🏋️',desc:'运动后肌肉恢复拉伸',time:'10分钟'},
+    flexibility:{name:'柔韧性提升',icon:'🤸',desc:'进阶柔韧性深度拉伸',time:'12分钟'},
+    office:{name:'办公室放松',icon:'💻',desc:'缓解久坐僵硬不适',time:'6分钟'},
+    bedtime:{name:'睡前放松',icon:'🌙',desc:'舒缓身心助入睡',time:'8分钟'}
+};
+
+let settings = {holdTime:30, transTime:5, voice:'on', breathe:'on', beep:'on', bilateral:'on'};
+let selectedRoutine = 'morning';
+let currentQueue = [];
+let currentIdx = 0;
+let timeLeft = 0;
+let phaseTime = 0;
+let phase = 'idle'; // idle, hold, transition, side2, complete
+let running = false;
+let interval = null;
+let currentSide = 1; // 1=左, 2=右
+let sessionStart = 0;
+let audioCtx = null;
+
+// ====== 音频 ======
+function initAudio(){if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)();}
+function beep(freq,dur){
+    if(settings.beep==='off'||!audioCtx)return;
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.connect(g);g.connect(audioCtx.destination);
+    o.frequency.value=freq;g.gain.setValueAtTime(0.3,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.start();o.stop(audioCtx.currentTime+dur);
+}
+function beepTick(){beep(600,0.06);}
+function beepNext(){beep(880,0.12);setTimeout(()=>beep(1100,0.12),150);}
+function beepDone(){beep(660,0.1);setTimeout(()=>beep(880,0.1),150);setTimeout(()=>beep(1100,0.2),300);}
+
+// ====== 视图 ======
+function showView(name){
+    document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['routines','training','settings','history'][i]===name));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('v'+name.charAt(0).toUpperCase()+name.slice(1)).classList.add('active');
+    if(name==='history') renderHistory();
+}
+
+// ====== 方案选择 ======
+function renderRoutines(){
+    document.getElementById('routineGrid').innerHTML = Object.entries(ROUTINE_META).map(([key,val])=>`
+        <div class="routine-card ${selectedRoutine===key?'active':''}" onclick="selectedRoutine='${key}';renderRoutines();">
+            <div class="rc-icon">${val.icon}</div>
+            <div class="rc-name">${val.name}</div>
+            <div class="rc-info">${val.desc} · ${val.time}</div>
+        </div>`).join('');
+}
+
+// ====== 开始训练 ======
+function startRoutine(){
+    initAudio();
+    const stretches = STRETCHES[selectedRoutine];
+    currentQueue = [];
+    stretches.forEach(s=>{
+        currentQueue.push({...s, side:s.bilateral?1:0});
+        if(s.bilateral && settings.bilateral==='on') currentQueue.push({...s, side:2});
+    });
+    currentIdx = 0; sessionStart = Date.now();
+    showView('training');
+    startStretch();
+}
+
+function startStretch(){
+    if(currentIdx >= currentQueue.length){finishSession();return;}
+    const s = currentQueue[currentIdx];
+    phase = 'hold';
+    timeLeft = settings.holdTime;
+    phaseTime = settings.holdTime;
+    currentSide = s.side;
+    updateUI();
+    beepNext();
+    if(!running) togglePlay();
+}
+
+function togglePlay(){
+    initAudio();
+    running = !running;
+    document.getElementById('playBtn').textContent = running?'⏸':'▶';
+    if(running) tick(); else clearInterval(interval);
+}
+
+function tick(){
+    clearInterval(interval);
+    interval = setInterval(()=>{
+        if(!running) return;
+        timeLeft -= 0.1;
+        // 倒计时
+        if(timeLeft<=3.05&&timeLeft>2.95) beepTick();
+        if(timeLeft<=2.05&&timeLeft>1.95) beepTick();
+        if(timeLeft<=1.05&&timeLeft>0.95) beepTick();
+        if(timeLeft<=0){
+            if(phase==='hold'){
+                // 过渡
+                phase='transition'; timeLeft=settings.transTime; phaseTime=settings.transTime;
+                currentIdx++;
+                if(currentIdx>=currentQueue.length){finishSession();return;}
+            } else if(phase==='transition'){
+                startStretch(); return;
+            }
+        }
+        updateUI();
+    },100);
+}
+
+function prevStretch(){if(currentIdx>0){currentIdx--;startStretch();}}
+function nextStretch(){currentIdx++;startStretch();}
+
+function finishSession(){
+    clearInterval(interval); running=false; phase='idle';
+    const elapsed = Math.round((Date.now()-sessionStart)/1000);
+    document.querySelector('#vTraining .stretch-display').innerHTML=`
+        <div class="complete-screen">
+            <h2>🎉 拉伸完成!</h2>
+            <p>出色地完成了今天的拉伸训练</p>
+            <div class="cs-stats">
+                <div class="cs-stat"><div class="cv">${currentQueue.length}</div><div class="cl">动作数</div></div>
+                <div class="cs-stat"><div class="cv">${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,'0')}</div><div class="cl">总时长</div></div>
+                <div class="cs-stat"><div class="cv">${ROUTINE_META[selectedRoutine].name}</div><div class="cl">方案</div></div>
+            </div>
+            <button class="restart-btn" onclick="location.reload()">🔄 返回</button>
+        </div>`;
+    beepDone();
+    // 保存
+    const hist=JSON.parse(localStorage.getItem('sf_hist')||'[]');
+    hist.push({date:new Date().toISOString(),routine:selectedRoutine,name:ROUTINE_META[selectedRoutine].name,moves:currentQueue.length,duration:elapsed});
+    if(hist.length>100) hist.shift();
+    localStorage.setItem('sf_hist',JSON.stringify(hist));
+}
+
+// ====== UI 更新 ======
+function updateUI(){
+    const s = currentQueue[currentIdx]||currentQueue[currentQueue.length-1];
+    document.getElementById('poseIcon').textContent = phase==='transition'?'⏳':s.icon;
+    document.getElementById('stretchName').textContent = phase==='transition'?'过渡...准备下一个':s.name;
+    document.getElementById('stretchTarget').textContent = phase==='transition'?'':('目标: '+s.target);
+    document.getElementById('stretchTimer').textContent = Math.max(0,Math.ceil(timeLeft));
+    document.getElementById('stretchInst').textContent = phase==='transition'?'放松身体，准备下一个动作':s.inst;
+    // 侧面
+    const sideEl=document.getElementById('sideInd');
+    if(s.side===1){sideEl.textContent='← 左侧';sideEl.classList.add('show');}
+    else if(s.side===2){sideEl.textContent='右侧 →';sideEl.classList.add('show');}
+    else{sideEl.classList.remove('show');}
+    // 环形进度
+    const pct = phaseTime>0? timeLeft/phaseTime :0;
+    document.getElementById('poseRing').setAttribute('stroke-dashoffset', 628*pct);
+    document.getElementById('poseRing').setAttribute('stroke', phase==='transition'?'#fbbf24':'#a78bfa');
+    // 总进度
+    const totalPct=(currentIdx/currentQueue.length)*100;
+    document.getElementById('progressFill').style.width=totalPct+'%';
+    // dots
+    let dots='';
+    for(let i=0;i<currentQueue.length;i++){
+        let cls='step-dot';
+        if(i<currentIdx) cls+=' done';
+        else if(i===currentIdx) cls+=' current';
+        dots+=`<div class="${cls}"></div>`;
+    }
+    document.getElementById('stepDots').innerHTML=dots;
+    // 呼吸引导
+    if(settings.breathe==='on'&&phase==='hold'){
+        const cycle=Math.floor(timeLeft)%8;
+        const guide=document.getElementById('breatheGuide');
+        guide.classList.add('show');
+        guide.textContent=cycle<4?'🌬️ 吸气... 放松深入':'💨 呼气... 加深拉伸';
+    } else { document.getElementById('breatheGuide').classList.remove('show'); }
+}
+
+// ====== 设置 ======
+function adjSet(key,delta){
+    const mins={holdTime:10,transTime:2};
+    const maxs={holdTime:120,transTime:30};
+    settings[key]=Math.max(mins[key]||0,Math.min(maxs[key]||999,settings[key]+delta));
+    document.getElementById('setHold').textContent=settings.holdTime;
+    document.getElementById('setTrans').textContent=settings.transTime;
+}
+
+// ====== 历史 ======
+function renderHistory(){
+    const hist=JSON.parse(localStorage.getItem('sf_hist')||'[]');
+    // 连续天数
+    let streak=0;
+    for(let i=0;i<365;i++){
+        const d=new Date(Date.now()-i*864e5).toISOString().split('T')[0];
+        if(hist.some(h=>h.date.startsWith(d))) streak++; else break;
+    }
+    document.getElementById('streakNum').textContent=streak;
+    const list=[...hist].reverse().slice(0,20);
+    document.getElementById('histList').innerHTML=list.length?list.map(h=>{
+        const d=new Date(h.date);
+        return `<div class="hist-card"><div class="hc-date">${d.toLocaleDateString()} ${d.toLocaleTimeString()}</div><div class="hc-name">${h.name}</div><div class="hc-stats">🧘 ${h.moves}个动作 · ⏱ ${Math.floor(h.duration/60)}分${h.duration%60}秒</div></div>`;
+    }).join(''):'<div style="text-align:center;padding:30px;opacity:.3;">暂无记录</div>';
+}
+
+// ====== 初始化 ======
+renderRoutines();
+</script>
+</body>
+</html>
